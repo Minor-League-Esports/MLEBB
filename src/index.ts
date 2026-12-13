@@ -43,6 +43,9 @@ const ROLE_SYNC_GUILD_IDS = (process.env.ROLE_SYNC_GUILDS ?? MLE_GUILD_ID)
     .map(id => id.trim())
     .filter(Boolean);
 
+// Members with a role of this exact name may run bb.list/bb.fix in the enabled servers above.
+const ROLE_SYNC_ROLE_NAME = "SYNC_ROLES_BB";
+
 discordClient
     .login(process.env.TOKEN)
     .then(() => console.log("Client logged in"))
@@ -197,8 +200,8 @@ discordClient.on(Events.MessageCreate, async m => {
                     description: [
                         '`bb.ping` - health check, replies "pong". No permissions required.',
                         "`bb.help` - shows this list. No permissions required.",
-                        "`bb.list` - reports role/nickname changes that would be made, without applying them. Admin/leadership role required.",
-                        "`bb.fix` - same as `bb.list`, but actually applies the role/nickname changes. Admin/leadership role required.",
+                        "`bb.list` - reports role/nickname changes that would be made, without applying them. `SYNC_ROLES_BB` role, Manage Roles, or admin/leadership required.",
+                        "`bb.fix` - same as `bb.list`, but actually applies the role/nickname changes. `SYNC_ROLES_BB` role, Manage Roles, or admin/leadership required.",
                         "`bb.lookup <tracker or ballchasing URL>` - resolves a player's linked platform accounts. Admin/leadership role required.",
                         "`bb.if` - DMs the season intent form to every active player in the database. Bot owner only.",
                         "`bb.nif` - posts the season intent form to the configured channel. Bot owner only.",
@@ -212,11 +215,14 @@ discordClient.on(Events.MessageCreate, async m => {
     const isAdmin = ADMIN_IDS.includes(m.author.id);
     const isStaffLeader = m.guild?.id === STAFF_GUILD_ID && m.member?.roles.cache.has("880757580622884864");
     const isRoleSyncCommand = m.content === "bb.fix" || m.content === "bb.list";
-    // Members who can already manage roles in an enabled server may run bb.list/bb.fix there.
+    // In an enabled server, bb.list/bb.fix are open to holders of the sync role and to members who can
+    // already manage roles. Matching the role by name is safe: creating or assigning it takes Manage Roles.
     const canRoleSyncHere =
         isRoleSyncCommand &&
         ROLE_SYNC_GUILD_IDS.includes(m.guild!.id) &&
-        !!m.member?.permissions.has(PermissionFlagsBits.ManageRoles);
+        !!m.member &&
+        (m.member.permissions.has(PermissionFlagsBits.ManageRoles) ||
+            m.member.roles.cache.some(r => r.name === ROLE_SYNC_ROLE_NAME));
 
     if (isAdmin || isStaffLeader || canRoleSyncHere) {
         if (isRoleSyncCommand) {

@@ -52,8 +52,12 @@ npm run dev # runs src/index.ts directly with live reload
 
 ## Commands
 
-All commands below (except `bb.ping`) are gated to a specific admin Discord user ID and/or a
-specific role in the main MLE server — see `src/index.ts`.
+All commands below (except `bb.ping` and `bb.help`) are restricted — see `src/index.ts`:
+- Admin user IDs (`ADMIN_IDS`) can run everything. `bb.if` and `bb.nif` are admin-only.
+- The staff server's leadership role can run `bb.list`, `bb.fix` and `bb.lookup` from that server.
+- Anyone with a role named exactly `SYNC_ROLES_BB`, or the Manage Roles permission, can run
+  `bb.list` and `bb.fix` in any server listed in `ROLE_SYNC_GUILDS`. The role itself needs no
+  Discord permissions; create it separately in each server.
 
 - `bb.ping` — ungated health check, replies "pong". No DB or permission requirements; use this
   to confirm the bot is online and receiving messages.
