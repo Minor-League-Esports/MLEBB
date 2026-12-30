@@ -50,6 +50,68 @@ npm start   # compiles TypeScript and runs dist/index.js
 npm run dev # runs src/index.ts directly with live reload
 ```
 
+## Deployment
+
+The bot runs as a Docker container on a droplet. Every push to `main` runs
+`.github/workflows/deploy.yml`, which type-checks the code, builds the image, pushes it to
+`ghcr.io/minor-league-esports/mlebb`, then connects to the droplet over SSH and restarts the bot
+on the new image. You can also start it by hand from the repo's **Actions** tab.
+
+Only one copy of the bot may run at a time, or every command is answered twice: stop any other
+copy (such as one on a PC) before the first deploy.
+
+### One-time droplet setup
+
+```bash
+# Install Docker (includes the compose plugin)
+curl -fsSL https://get.docker.com | sh
+
+# A dedicated user for deploys. Note: the docker group is effectively root on this droplet.
+adduser --disabled-password --gecos "" deploy
+usermod -aG docker deploy
+mkdir -p /opt/mlebb && chown deploy:deploy /opt/mlebb
+
+# Secrets live only on the droplet
+nano /opt/mlebb/.env          # same contents as the Setup section above
+chmod 600 /opt/mlebb/.env && chown deploy:deploy /opt/mlebb/.env
+```
+
+If the Postgres cluster restricts **Trusted Sources**, add this droplet to them.
+
+### SSH key for GitHub Actions
+
+On your own computer, make a key used only for deploys (no passphrase):
+
+```bash
+ssh-keygen -t ed25519 -f mlebb_deploy -N "" -C "mlebb-deploy"
+```
+
+Add the contents of `mlebb_deploy.pub` to `/home/deploy/.ssh/authorized_keys` on the droplet.
+
+### GitHub settings
+
+Repo **Settings -> Environments -> New environment** named `production`, with these secrets:
+
+| Secret | Value |
+| --- | --- |
+| `DEPLOY_HOST` | The droplet's IP address |
+| `DEPLOY_USER` | `deploy` |
+| `DEPLOY_SSH_KEY` | The full contents of the private key file `mlebb_deploy` |
+| `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan <droplet IP>` |
+
+Then delete the private key file from your computer.
+
+### Day to day
+
+```bash
+cd /opt/mlebb
+docker compose logs -f                   # watch the bot's output
+docker compose up -d --force-recreate    # restart and reload .env after editing it
+```
+
+To roll back, open an earlier successful run in the **Actions** tab and choose **Re-run all jobs**:
+it redeploys that run's exact build.
+
 ## Commands
 
 All commands below (except `bb.ping` and `bb.help`) are restricted — see `src/index.ts`:

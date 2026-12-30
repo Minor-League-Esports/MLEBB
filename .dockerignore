@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+*.tsbuildinfo
+.env
+.env.*
+google-auth.json
+secret
+config
+*.log

@@ -1,0 +1,16 @@
+# Runs MLEBB on the droplet. The deploy workflow copies this file to the droplet and runs it;
+# .env (and google-auth.json, if used) live next to it on the droplet and are never committed.
+services:
+  mlebb:
+    image: ghcr.io/minor-league-esports/mlebb:latest
+    container_name: mlebb
+    restart: unless-stopped
+    env_file: .env
+    # Uncomment once google-auth.json is on the droplet (needed only for the intent form buttons).
+    # volumes:
+    #   - ./google-auth.json:/app/google-auth.json:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
