@@ -1,0 +1,55 @@
+name: Deploy MLEBB
+
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: mlebb-rootless-deploy
+    cancel-in-progress: false
+
+jobs:
+    deploy:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+            - name: Build and activate the pushed revision
+              env:
+                  MLEBB_DEPLOY_HOST: ${{ secrets.MLEBB_DEPLOY_HOST }}
+                  MLEBB_DEPLOY_USER: ${{ secrets.MLEBB_DEPLOY_USER }}
+                  MLEBB_DEPLOY_KNOWN_HOSTS: ${{ secrets.MLEBB_DEPLOY_KNOWN_HOSTS }}
+                  MLEBB_DEPLOY_SSH_KEY: ${{ secrets.MLEBB_DEPLOY_SSH_KEY }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  if [[ -z "$MLEBB_DEPLOY_HOST" || -z "$MLEBB_DEPLOY_USER" ||
+                        -z "$MLEBB_DEPLOY_KNOWN_HOSTS" || -z "$MLEBB_DEPLOY_SSH_KEY" ]]; then
+                    echo "::error::All MLEBB_DEPLOY_* secrets must be set"
+                    exit 1
+                  fi
+                  if [[ ! "$MLEBB_DEPLOY_HOST" =~ ^[[:alnum:]:][[:alnum:].:-]*$ ||
+                        ! "$MLEBB_DEPLOY_USER" =~ ^[[:alnum:]_.-]+$ ||
+                        ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+                    echo "::error::Invalid SSH host, user, or commit"
+                    exit 1
+                  fi
+                  umask 077
+                  work="$(mktemp -d)"
+                  trap 'rm -f -- "$work/ssh_key" "$work/known_hosts"; rmdir -- "$work"' EXIT
+                  printf '%s\n' "$MLEBB_DEPLOY_SSH_KEY" > "$work/ssh_key"
+                  printf '%s\n' "$MLEBB_DEPLOY_KNOWN_HOSTS" > "$work/known_hosts"
+                  git archive "$GITHUB_SHA" |
+                    ssh -i "$work/ssh_key" \
+                      -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+                      -o ServerAliveInterval=30 -o ServerAliveCountMax=6 \
+                      -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+                      -o "UserKnownHostsFile=$work/known_hosts" \
+                      -l "$MLEBB_DEPLOY_USER" "$MLEBB_DEPLOY_HOST" "$GITHUB_SHA"

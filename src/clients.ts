@@ -1,7 +1,7 @@
 import {existsSync, readFileSync} from "fs";
 
 import {Client, GatewayIntentBits} from "discord.js";
-import * as pgPromise from "pg-promise";
+import pgPromise = require("pg-promise");
 
 export const discordClient = new Client({
     intents: [
