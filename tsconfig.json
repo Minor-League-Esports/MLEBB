@@ -11,15 +11,16 @@
         "noImplicitAny": false,
         "skipLibCheck": true,
         "outDir": "./dist",
-        "baseUrl": "./",
         "incremental": true,
-        "moduleResolution": "node",
+        "moduleResolution": "Node16",
+        "module": "Node16",
         "lib": [
             "es2017",
             "esnext.asynciterable"
         ],
         "strictNullChecks": true,
-        "strict": true
+        "strict": true,
+        "rootDir": "./src"
     },
     "include": [
         "src/**/*",

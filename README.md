@@ -1,6 +1,7 @@
 # MLEBB
 
-Discord bot for Minor League Esports — role/nickname sync, tracker lookups, and season intent forms.
+Discord bot for Minor League Esports — role/nickname sync and tracker lookups.
+Season intent forms are temporarily disabled.
 
 ## Setup
 
@@ -51,10 +52,68 @@ npm start   # compiles TypeScript and runs dist/index.js
 npm run dev # runs src/index.ts directly with live reload
 ```
 
+## Container deployment
+
+The production image builds TypeScript in a separate stage and runs as the
+unprivileged `node` user. Runtime credentials are not copied into the image.
+Build and run it locally with rootless Docker:
+
+```bash
+docker build -t mlebb:latest .
+docker run --rm --init --name mlebb-bot \
+  --env-file "$HOME/.config/mlebb/.env" \
+  mlebb:latest
+```
+
+For automatic deployment, `.github/workflows/deploy-mlebb.yml` builds each
+revision pushed to `main` on the deployment host and restarts a systemd user
+service. It follows the rootless Docker and SSH deployment pattern used by the
+datasets repository. The SSH deployment user must have rootless Docker and a
+running systemd user manager; enable lingering for that account so the service
+continues after logout. As an administrator, run
+`sudo -A loginctl enable-linger DEPLOY_USER`; as the deployment account, run
+`systemctl --user enable --now docker.service`.
+
+On the host, create `~/.config/mlebb` with mode `700`. Put the bot environment
+variables from the setup section above in `.env` (mode `600`). The database
+CA certificate is included in the image. Google credentials are not required
+while intent forms are disabled; restoring them will also require restoring
+the credential mount in the service.
+
+Install the forced-command bootstrap once from a checkout of this repository:
+
+```bash
+install -d -m 700 "$HOME/.local/bin"
+install -m 755 deploy/rootless/deploy-bootstrap.sh "$HOME/.local/bin/deploy-mlebb"
+```
+
+Add a dedicated SSH public key to the deployment user's
+`~/.ssh/authorized_keys` with this forced command, replacing the home path and
+key. Keep the `.ssh` directory private and the `authorized_keys` file
+user-readable only:
+
+```text
+restrict,command="/home/DEPLOY_USER/.local/bin/deploy-mlebb" ssh-ed25519 YOUR_PUBLIC_KEY
+```
+
+Configure these repository secrets in GitHub (do not put their values in this
+repository):
+
+- `MLEBB_DEPLOY_HOST` — deployment host name or address.
+- `MLEBB_DEPLOY_USER` — the rootless deployment account.
+- `MLEBB_DEPLOY_KNOWN_HOSTS` — verified SSH host-key entry for that host.
+- `MLEBB_DEPLOY_SSH_KEY` — private key corresponding to the authorized key.
+
+The first successful deployment installs and enables the `mlebb.service` user
+unit. Later deployments update the image and unit, restart the service, and
+restore the prior image/unit if activation fails. The SSH key can deploy
+container build instructions and therefore has the deployment user's Docker
+privileges; keep it dedicated and restrict its access.
+
 ## Commands
 
 All commands below (except `bb.ping` and `bb.help`) are restricted — see `src/index.ts`:
-- Admin user IDs (`ADMIN_IDS`) can run everything. `bb.if` and `bb.nif` are admin-only.
+- Admin user IDs (`ADMIN_IDS`) can run all enabled commands.
 - The staff server's leadership role can run `bb.list`, `bb.fix` and `bb.lookup` from that server.
 - Anyone with a role named exactly `SYNC_ROLES_BB`, or the Manage Roles permission, can run
   `bb.list` and `bb.fix` in any server listed in `ROLE_SYNC_GUILDS`. The role itself needs no
@@ -67,5 +126,3 @@ All commands below (except `bb.ping` and `bb.help`) are restricted — see `src/
 - `bb.list` — read-only: reports which role/nickname changes would be made, without applying them.
 - `bb.fix` — same as `bb.list`, but actually applies the role/nickname changes.
 - `bb.lookup <tracker or ballchasing URL>` — resolves a player's linked platform accounts.
-- `bb.if` — DMs the season intent form to every active player in the database.
-- `bb.nif` — posts the season intent form to a specific channel.

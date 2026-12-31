@@ -2,22 +2,24 @@ import {config} from "dotenv";
 
 config();
 
-import {compareAsc, format, parseISO} from "date-fns";
-import {utcToZonedTime, zonedTimeToUtc} from "date-fns-tz";
-import type {ButtonInteraction, GuildMember} from "discord.js";
-import {AttachmentBuilder, ButtonStyle, ComponentType, Events, PermissionFlagsBits} from "discord.js";
+// Intent forms are disabled; keep these imports for when the feature returns.
+// import {compareAsc, format, parseISO} from "date-fns";
+// import {fromZonedTime, toZonedTime} from "date-fns-tz";
+// import type {ButtonInteraction} from "discord.js";
+// import {ButtonStyle, ComponentType} from "discord.js";
+// import {sheets} from "./google";
+// import {retentionOptions} from "./types";
+import type {GuildMember} from "discord.js";
+import {AttachmentBuilder, Events, PermissionFlagsBits} from "discord.js";
 
 import {discordClient, pgClient} from "./clients";
 import type {EpicProfile} from "./epic";
 import {bcToXboxId, EpicService, xboxIdToBC} from "./epic";
-import {sheets} from "./google";
 import {exclude, include, roles as roleNames} from "./roles";
 import {createThrottle} from "./throttle";
-import {RetentionOption, retentionOptions} from "./types";
+import {RetentionOption} from "./types";
 
-// Discord allows ~50 requests/sec globally per bot. Bulk jobs (bb.if DMs, bb.fix role/nickname
-// updates) share this throttle at half that, so even when they overlap there's headroom for
-// everything else the bot does (button replies, one-off commands).
+// Throttle bulk role/nickname updates to leave headroom for other Discord requests.
 const BULK_CALLS_PER_SECOND = 25;
 const bulkThrottle = createThrottle(BULK_CALLS_PER_SECOND);
 
@@ -70,6 +72,12 @@ const INTENT_BUTTONS: string[] = [
 
 discordClient.on(Events.InteractionCreate, async i => {
     if (!i.isButton() || !INTENT_BUTTONS.includes(i.customId)) return;
+    await i.reply({content: "Intent forms are currently disabled.", ephemeral: true});
+});
+
+/* Intent form handling is temporarily disabled.
+discordClient.on(Events.InteractionCreate, async i => {
+    if (!i.isButton() || !INTENT_BUTTONS.includes(i.customId)) return;
 
     try {
         // Acknowledge immediately: Discord rejects replies sent more than 3s after the click,
@@ -103,7 +111,7 @@ async function handleIntentButton(i: ButtonInteraction): Promise<void> {
         if (lastResponse) {
             await i.editReply({
                 content: `Your latest recorded response was submitted on ${format(
-                    utcToZonedTime(parseISO(lastResponse[0]), "America/New_York"),
+                    toZonedTime(parseISO(lastResponse[0]), "America/New_York"),
                     "MMMM do, u 'at' h:mmaaa 'ET",
                 )} as \`${retentionOptions[lastResponse[4]]}\`.`,
             });
@@ -115,7 +123,7 @@ async function handleIntentButton(i: ButtonInteraction): Promise<void> {
         return;
     }
 
-    if (compareAsc(new Date(), zonedTimeToUtc("2023-08-14T00:00:00.000", "America/New_York")) > 0) {
+    if (compareAsc(new Date(), fromZonedTime("2023-08-14T00:00:00.000", "America/New_York")) > 0) {
         await i.editReply({
             content: "The intent form is closed and responses can no longer be submitted.",
         });
@@ -157,14 +165,14 @@ async function handleIntentButton(i: ButtonInteraction): Promise<void> {
 
     await i.editReply({
         content: `Successfully recorded your response of \`${retentionOptions[i.customId]}\` on ${format(
-            utcToZonedTime(new Date(), "America/New_York"),
+            toZonedTime(new Date(), "America/New_York"),
             "MMMM do, u 'at' h:mmaaa 'ET",
         )}`,
     });
 
     console.log(
         `${player.name} submitted response ${retentionOptions[i.customId]} on ${format(
-            utcToZonedTime(new Date(), "America/New_York"),
+            toZonedTime(new Date(), "America/New_York"),
             "MMMM do, u 'at' h:mmaaa 'ET",
         )}`,
     );
@@ -180,6 +188,7 @@ async function handleIntentButton(i: ButtonInteraction): Promise<void> {
         console.error(e);
     }
 }
+*/
 
 discordClient.on(Events.MessageCreate, async m => {
     if (m.author.bot || m.channel.isDMBased()) return;
@@ -203,8 +212,6 @@ discordClient.on(Events.MessageCreate, async m => {
                         "`bb.list` - reports role/nickname changes that would be made, without applying them. `SYNC_ROLES_BB` role, Manage Roles, or admin/leadership required.",
                         "`bb.fix` - same as `bb.list`, but actually applies the role/nickname changes. `SYNC_ROLES_BB` role, Manage Roles, or admin/leadership required.",
                         "`bb.lookup <tracker or ballchasing URL>` - resolves a player's linked platform accounts. Admin/leadership role required.",
-                        "`bb.if` - DMs the season intent form to every active player in the database. Bot owner only.",
-                        "`bb.nif` - posts the season intent form to the configured channel. Bot owner only.",
                     ].join("\n"),
                 },
             ],
@@ -537,7 +544,8 @@ discordClient.on(Events.MessageCreate, async m => {
                     }`,
                 );
             }
-        } else if (m.content.startsWith("bb.if")) {
+        } /* Intent form commands are temporarily disabled.
+        else if (m.content.startsWith("bb.if")) {
             if (!ADMIN_IDS.includes(m.author.id)) return;
 
             // const dbRes = await pg.query<{id: number; mleid: number; name: string; discord_id: string}>(
@@ -638,7 +646,7 @@ discordClient.on(Events.MessageCreate, async m => {
 
             try {
                 const channel = await discordClient.channels.fetch("652687231974375426");
-                if (!channel || !channel.isTextBased()) return;
+                if (!channel || !channel.isSendable()) return;
 
                 await channel.send({
                     embeds: [
@@ -700,5 +708,6 @@ discordClient.on(Events.MessageCreate, async m => {
                 await m.reply("Failed to send intent form");
             }
         }
+        */
     }
 });

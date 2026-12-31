@@ -1,0 +1,16 @@
+[Unit]
+Description=MLEBB Discord Bot (rootless Docker)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+Environment=DOCKER_HOST=unix://%t/docker.sock
+Environment=DOCKER_CONTEXT=
+ExecStart=/usr/bin/docker run --rm --init --name mlebb-bot --env-file=%h/.config/mlebb/.env mlebb:latest
+Restart=always
+RestartSec=10
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target
